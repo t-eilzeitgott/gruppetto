@@ -1,6 +1,6 @@
 // Saison 2027: alles, was bisher über Giro, Tour und Vuelta feststeht.
 // Daraus entstehen supabase/seed_2027.sql (node scripts/season2027/build-sql.ts) und die
-// Tour-Etappen im Demo-Modus. Stand: 26. Oktober 2026.
+// Tour-Etappen im Demo-Modus. Stand: 28. November 2026.
 //
 // Tour de France 2027 – Strecke offiziell seit der Präsentation am 22.10.2026 (letour.fr):
 //   Datum, Start/Ziel, Distanz, Etappentyp und Höhenmeter („D+“) von den Etappenseiten,
@@ -9,11 +9,16 @@
 //   Kategorien der Bergwertungen und Zwischensprints stehen erst im Roadbook (Juni 2027): cat '?'.
 // Giro d'Italia 2027 – Strecke offiziell seit der Präsentation am 3.11.2026 in Rom (giroditalia.it):
 //   Datum, Start/Ziel, Distanz und Streckenbeschreibung von der Streckenseite, Höhenmeter je Etappe aus den
-//   Etappenblättern (tuttobiciweb, Summe = offizielle 50.250 m), Schwierigkeit (1–5 Sterne) aus der Präsentation,
-//   Werte der Schlussanstiege (Zoncolan, Piani di Bobbio, Mortirolo) aus der Präsentation. Lage, Länge und
-//   Kategorie der übrigen Bergwertungen stehen erst im Roadbook (Mai 2027).
+//   Etappenblättern (tuttobiciweb, Summe = offizielle 50.250 m), Schwierigkeit (1–5 Sterne) aus der Präsentation.
+//   Durchfahrtsorte mit Kilometer und Höhe sowie alle Bergwertungen (Lage, Gipfelhöhe) aus den offiziellen
+//   Altimetrien (Etappe 8 Stand 3.11., Etappe 10 Stand 6.11., Etappe 12 Stand 16.11.2026); Länge, Steigung und
+//   Maximalsteigung der Schlussanstiege, des Mortirolo und des Gavia aus den Detailprofilen. Widersprechen sich
+//   Altimetrie und Detailprofil, gilt das in sich stimmige Detailprofil (Sassotetto 1.465 m, Monte Livata 1.368 m).
+//   Zusätzliche Profilpunkte ohne Ort (shape) sind aus der Kurve abgelesen (etwa ±20 m).
+//   Kategorien gibt es bisher nur für Gavia (Cima Coppi) und Monte di Procida (4.); die übrigen Kategorien und
+//   die Zwischensprints stehen erst im Roadbook (Mai 2027).
 // La Vuelta 2027 – offiziell 4.–26. September, Start in Santiago de Compostela, Ziel in Madrid;
-//   Präsentation im Dezember 2026.
+//   Präsentation am 14. Januar 2027 in Lugo.
 // Die Vuelta bekommt ihre Etappen, sobald die Strecke präsentiert ist.
 import type { Climb, StageKind, TourInfo } from '../lib/types';
 
@@ -43,6 +48,8 @@ export interface SeasonStage {
   stars?: number;
   /** Hinweis, wenn die Bergwertungen noch nicht vollständig sind */
   climbsNote?: string;
+  /** Zusätzliche Profilpunkte ohne Ort [km, Höhe]: Hoch- und Tiefpunkte aus der offiziellen Grafik */
+  shape?: [number, number][];
 }
 
 export interface SeasonTour {
@@ -78,64 +85,114 @@ const tdf = (n: number, date: string, from: string, to: string, km: number, kind
 
 const GIRO_NOTE = 'Weitere Bergwertungen mit Lage und Kategorie folgen mit dem Roadbook (Mai 2027).';
 
+// Ein Eintrag je Ort aus der offiziellen Altimetrie; mit Kategorie ist er eine Bergwertung (Gipfel bei km).
+// Länge, Steigung und Maximalsteigung nur, wo RCS sie angibt (Detailprofile der Schlussanstiege, Mortirolo, Gavia).
+type GP = [km: number, alt: number, name: string, cat?: string, len?: number, grad?: number, max?: number];
+
 const giro = (n: number, date: string, from: string, to: string, km: number, kind: StageKind, elevation: number, stars: number,
-  route: string, o: { finale?: string; climbs?: Climb[] } = {}): SeasonStage => ({
-  n, date, from, to, km, kind, elevation, stars, route, climbsNote: GIRO_NOTE, ...(o.finale ? { finale: o.finale } : {}), ...(o.climbs ? { climbs: o.climbs } : {}),
+  route: string, o: { finale?: string; points: GP[]; shape?: [number, number][] }): SeasonStage => ({
+  n, date, from, to, km, kind, elevation, stars, route, climbsNote: GIRO_NOTE,
+  ...(o.finale ? { finale: o.finale } : {}),
+  waypoints: o.points.map(([wkm, alt, name]) => ({ km: wkm, alt, name })),
+  climbs: o.points
+    .filter((p) => p[3] !== undefined)
+    .map(([ckm, alt, name, cat, len, grad, max]) => ({ name, cat: cat ?? '?', km: ckm, ...(len !== undefined ? { len, grad, max } : {}), alt })),
+  ...(o.shape ? { shape: o.shape } : {}),
 });
-/** Bergankunft im Ziel (Lage bekannt: bei km = Etappenlänge) */
-const top = (name: string, km: number, extra: Partial<Climb> = {}): Climb => ({ name, cat: '?', km, ...extra });
 
 const GIRO: SeasonStage[] = [
   giro(1, '2027-05-08', 'Triest', 'Triest', 172, 'hilly', 2400, 3,
-    'Wellige Auftaktetappe mit Abstecher nach Slowenien (rund 40 km) und kurzen Anstiegen im Finale, die zu Angriffen einladen. 2014 endete der Giro in Triest.'),
+    'Wellige Auftaktetappe mit Abstecher nach Slowenien (rund 40 km) und kurzen Anstiegen im Finale, die zu Angriffen einladen. 2014 endete der Giro in Triest.',
+    { points: [[0, 42, 'Triest'], [31.3, 22, 'Redipuglia'], [76.5, 296, 'Rupinpiccolo'], [94.2, 401, 'Lipica'], [134, 151, 'Hrvatini', '?'], [142.6, 246, 'Prebeneg', '?'], [158.7, 283, 'Cattinara – Sella di Longera', '?'], [172, 2, 'Triest']],
+      shape: [[6, 80], [13, 35], [36.5, 170], [40, 90], [45, 190], [50, 270], [55.5, 340], [59, 290], [64.5, 140], [69, 250], [78.5, 350], [81, 290], [85, 350], [89.5, 380], [100.3, 425], [103.2, 475], [104.7, 545], [106.9, 540], [109, 470], [111.2, 440], [114.9, 435], [119.2, 255], [122.1, 120], [123.6, 65], [129.4, 23], [136, 160], [139, 20], [146, 20], [152, 80], [160.5, 180], [163, 225], [167, 100]] }),
   giro(2, '2027-05-09', 'Ljubljana', 'Koper', 166, 'hilly', 2200, 3,
-    'Komplett in Slowenien, von der Hauptstadt an die Adria nach Koper (Capodistria): ständig auf und ab – eine Chance für Sprinter, die über Hügel kommen.'),
+    'Komplett in Slowenien, von der Hauptstadt an die Adria nach Koper (Capodistria): ständig auf und ab – eine Chance für Sprinter, die über Hügel kommen.',
+    { points: [[0, 314, 'Ljubljana'], [24.5, 478, 'Logatec'], [46.8, 548, 'Postojna'], [73.6, 442, 'Divača'], [106.4, 317, 'Galantiči', '?'], [130.8, 214, 'Srgaši', '?'], [148.4, 6, 'Portorož'], [159.1, 13, 'Izola'], [162.7, 134, 'Markovec', '?'], [166, 3, 'Koper']],
+      shape: [[5, 317], [14.5, 300], [19, 440], [30.5, 500], [37, 495], [41, 590], [51, 537], [56, 537], [60.4, 615], [63, 555], [67, 537], [70.7, 440], [77.6, 530], [80, 520], [83.5, 460], [88, 415], [92.5, 290], [97.6, 70], [99.5, 115], [108.6, 350], [111, 325], [116, 290], [119, 130], [122.5, 20], [127, 25], [134, 115], [136, 60], [141, 18], [152, 80], [154, 25], [155.7, 80], [157.3, 25]] }),
   giro(3, '2027-05-10', 'Cervignano del Friuli', 'Possagno', 163, 'hilly', 1450, 3,
-    'Zurück in Italien, überwiegend schnell. Montello und Mostaccin können das Rennen beleben; Ziel in Possagno am Fuß des Monte Grappa.'),
+    'Zurück in Italien, überwiegend schnell. Montello und Mostaccin können das Rennen beleben; Ziel in Possagno am Fuß des Monte Grappa.',
+    { points: [[0, 3, 'Cervignano del Friuli'], [48.4, 2, 'Concordia Sagittaria'], [107.2, 90, 'Nervesa della Battaglia'], [126.7, 363, 'Santa Maria della Vittoria (Montello)', '?'], [147.9, 372, 'Forcella Mostaccin', '?'], [163, 322, 'Possagno']],
+      shape: [[90, 15], [97.5, 70], [102, 100], [109, 155], [114, 230], [115.6, 140], [119, 100], [122.4, 255], [129.6, 290], [132.6, 155], [136, 190], [139.3, 135], [142.7, 125], [150.6, 175], [152.8, 155], [156.2, 210], [159.6, 275]] }),
   giro(4, '2027-05-11', 'Argenta', 'Misano Adriatico', 151, 'flat', 750, 1,
-    'Flach durch die Emilia-Romagna an die Adria, ohne nennenswerte Anstiege. Ziel auf der Rennstrecke Marco Simoncelli – erste Chance für die Sprinter.'),
+    'Flach durch die Emilia-Romagna an die Adria, ohne nennenswerte Anstiege. Ziel auf der Rennstrecke Marco Simoncelli – erste Chance für die Sprinter.',
+    { points: [[0, 2, 'Argenta'], [44.2, 41, 'Faenza'], [60.2, 36, 'Forlì'], [77.9, 217, 'Bertinoro', '?'], [94.8, 38, 'Cesena'], [128.6, 136, 'Cerasolo'], [151, 26, 'Misano Adriatico (Autodromo Marco Simoncelli)']],
+      shape: [[67.6, 90], [69.7, 25], [82.9, 290], [85.5, 90], [87.6, 50], [118, 40], [121.8, 125], [123.7, 25], [131, 110], [133.3, 60], [134.7, 100], [136.8, 60], [140, 125], [143.2, 100], [147.4, 25]] }),
   giro(5, '2027-05-12', 'Filottrano', 'Sarnano-Sassotetto', 139, 'mountain', 3300, 3,
     'Erste Bergetappe, Start in Filottrano, dem Heimatort von Michele Scarponi. Über die steilen „Muri“ der Marken in die Monti Sibillini – hier entstehen die ersten Abstände in der Gesamtwertung.',
-    { finale: 'Bergankunft in Sassotetto: mehrere Kilometer gleichmäßig bergauf ins Ziel.', climbs: [top('Sarnano-Sassotetto', 139)] }),
+    { finale: 'Bergankunft in Sassotetto: mehrere Kilometer gleichmäßig bergauf ins Ziel.',
+      points: [[0, 90, 'Filottrano'], [2.8, 222, 'Osteria Nuova'], [8.3, 194, 'Appignano'], [11.5, 196, 'Chiesanuova'], [15.8, 292, 'Treia'], [19.8, 146, 'Passo di Treia'], [25.3, 238, 'Bivio di Cantagallo'], [31.5, 206, 'Tolentino'], [40, 213, 'Taccoli'], [42.9, 233, 'San Severino Marche'], [54.7, 310, 'Castelraimondo'], [64.1, 625, 'Camerino', '?'], [73.3, 350, 'Sfercia'], [77.3, 337, 'Campolarzo'], [82.9, 293, 'Caccamo'], [84.9, 304, 'Caldarola'], [90.2, 288, 'Bivio di Camporotondo di Fiastrone'], [97.3, 634, 'San Ginesio', '?'], [104.2, 342, 'Passo San Ginesio'], [107.1, 484, 'Sant\'Angelo in Pontano'], [116.1, 621, 'Gualdo', '?'], [124.7, 517, 'Sarnano'], [129.5, 697, 'Stinco'], [136.9, 1290, 'Sarnano Neve'], [139, 1465, 'Sarnano-Sassotetto', '?', 13.1, 7.4, 14]],
+      shape: [[35.8, 280], [58.5, 335], [119.2, 600], [126.2, 500]] }),
   giro(6, '2027-05-13', 'Alba Adriatica', 'Lanciano', 148, 'hilly', 1700, 3,
-    'Durch das hügelige Hinterland der Abruzzen über Ripa Teatina und Chieti; ständiger Wechsel aus Anstiegen und Abfahrten. Das Finale hinauf nach Lanciano liegt explosiven Fahrern.'),
+    'Durch das hügelige Hinterland der Abruzzen über Ripa Teatina und Chieti; ständiger Wechsel aus Anstiegen und Abfahrten. Das Finale hinauf nach Lanciano liegt explosiven Fahrern.',
+    { points: [[0, 2, 'Alba Adriatica'], [48.3, 2, 'Pescara'], [68.5, 302, 'Chieti', '?'], [76.1, 196, 'Ripa Teatina', '?'], [108.4, 439, 'Orsogna'], [134.7, 12, 'Marina di San Vito'], [148, 276, 'Lanciano']],
+      shape: [[55, 12], [59, 145], [60, 120], [62, 185], [64.5, 255], [66.5, 170], [70.2, 210], [72.9, 110], [78.4, 170], [80.9, 70], [82.7, 110], [85.6, 65], [88.6, 190], [92.7, 255], [96.8, 305], [100.9, 370], [104.6, 410], [113.2, 350], [119.3, 230], [124.5, 130], [127.5, 70], [129.6, 105], [131.6, 40], [137.8, 90], [140.8, 200], [143.9, 250], [146.4, 255]] }),
   giro(7, '2027-05-14', 'Sulmona', 'Campo di Giove', 19.6, 'itt', 700, 4,
     'Einzelzeitfahren mit Bergankunft (Cronoscalata): flacher Beginn, die zweite Hälfte steigt mit rund 5 % nach Campo di Giove. Die Einteilung der Kräfte entscheidet.',
-    { finale: 'Zweite Hälfte bergauf mit rund 5 % bis Campo di Giove.', climbs: [top('Campo di Giove', 19.6)] }),
+    { finale: 'Zweite Hälfte bergauf mit rund 5 % bis Campo di Giove.',
+      points: [[0, 405, 'Sulmona'], [7.1, 528, 'Bivio Cansano/Campo di Giove'], [13.6, 843, 'Cansano'], [19.6, 1068, 'Campo di Giove', '?', 12.5, 4.4, 9]],
+      shape: [[0.4, 412], [0.7, 402], [1.9, 423], [4, 470], [5.8, 538], [6.5, 522], [18.2, 1067], [18.8, 1085]] }),
   giro(8, '2027-05-15', 'Trasacco', 'Neapel', 219, 'flat', 1300, 2,
-    'Eine der längsten Etappen: aus den Abruzzen über den Apennin nach Kampanien. Neapel ist zum sechsten Mal in Folge Zielort – meist ein Tag für die Sprinter.'),
+    'Eine der längsten Etappen: aus den Abruzzen über den Apennin nach Kampanien. Neapel ist zum sechsten Mal in Folge Zielort – meist ein Tag für die Sprinter.',
+    { points: [[0, 665, 'Trasacco'], [14.7, 732, 'Capistrello'], [22.7, 519, 'Civitella Roveto'], [29, 443, 'Civita d\'Antino Scalo'], [42.2, 344, 'Balsorano Nuovo'], [54.4, 315, 'Sora'], [80, 340, 'Belmonte Castello'], [91.5, 36, 'Cassino'], [134.6, 7, 'Cellole'], [144.7, 6, 'Mondragone'], [155.5, 2, 'Castel Volturno'], [170.9, 9, 'Lago Patria'], [177.8, 9, 'Licola'], [186.4, 3, 'Torregaveta'], [190.7, 128, 'Monte di Procida', '4'], [196.7, 2, 'Bacoli'], [205.8, 46, 'Pozzuoli'], [219, 142, 'Neapel']],
+      shape: [[9.1, 679], [47.7, 308], [65.4, 352], [73.6, 348], [76.6, 510], [104, 40], [109.4, 175], [114.6, 37], [126.7, 11], [138.5, 10], [161.8, 3], [193.5, 40], [199.9, 77], [202.5, 30], [207.5, 120], [210, 50], [212.7, 29]] }),
   giro(9, '2027-05-16', 'Itri', 'Subiaco-Monte Livata', 180, 'mountain', 3150, 4,
     'Bergetappe durch Latium mit Bergankunft am Monte Livata im Apennin über Subiaco – schon 2026 beim Giro Next Gen im Programm. Der Schlussanstieg ist ein echter Test für die Klassementfahrer. Danach der erste Ruhetag.',
-    { finale: 'Schlussanstieg von Subiaco zum Monte Livata.', climbs: [top('Monte Livata', 180)] }),
+    { finale: 'Schlussanstieg von Subiaco zum Monte Livata.',
+      points: [[0, 35, 'Itri'], [4.9, 8, 'Fondi'], [22.3, 9, 'Terracina'], [70.4, 60, 'Cisterna di Latina'], [85.3, 349, 'Velletri'], [91.7, 359, 'Lariano'], [100.6, 286, 'Artena'], [104.9, 264, 'Valmontone'], [114.7, 296, 'Genazzano'], [123.6, 515, 'Olevano Romano'], [128, 760, 'Bellegra', '?'], [136.2, 688, 'San Vito Romano'], [145.6, 395, 'Cerreto Laziale'], [151.5, 665, 'Colle Ferro', '?'], [160.4, 343, 'Madonna della Pace'], [166.3, 408, 'Subiaco'], [169.5, 685, 'Camarde'], [180, 1368, 'Monte Livata', '?', 13.9, 6.9, 17]],
+      shape: [[29.7, 4], [46, 12], [51.6, 5], [59.7, 12], [78, 180], [88, 380], [96.4, 326], [110, 285], [117.5, 250], [131.4, 680], [135, 725], [153.8, 655]] }),
   giro(10, '2027-05-18', 'Palombara Sabina', 'Norcia', 218, 'hilly', 3600, 3,
-    'Lange Apennin-Etappe mit vielen Wechseln der Steigung. Nach der Hochebene von Castelluccio geht es über Forca di Presta und Forca Ventolosa hinunter nach Norcia.'),
+    'Lange Apennin-Etappe mit vielen Wechseln der Steigung. Im Finale über Forca di Presta (1.536 m) auf die Hochebene von Castelluccio, dann über Forca Ventosola (1.521 m) und 20 km bergab nach Norcia.',
+    { points: [[0, 282, 'Palombara Sabina'], [33.1, 88, 'Guidonia'], [96.9, 387, 'Rieti'], [184.7, 1536, 'Forca di Presta', '?'], [198.1, 1521, 'Forca Ventosola', '?'], [218, 611, 'Norcia']],
+      shape: [[4, 320], [10.6, 620], [14.5, 455], [17.5, 300], [22, 280], [25, 100], [29.5, 100], [38.6, 205], [43, 115], [49, 255], [52.8, 280], [56.7, 175], [58.8, 150], [62.7, 255], [65.7, 235], [68.7, 330], [71.8, 375], [76.3, 305], [79.3, 415], [83.8, 595], [88.3, 440], [92.9, 415], [115.5, 460], [121.5, 535], [129, 765], [136.6, 800], [141, 860], [145.6, 1010], [148.6, 990], [153.2, 850], [157.7, 775], [166.7, 690], [171.2, 630], [191.4, 1300], [194.8, 1300], [205.9, 1140], [211.9, 840], [216.5, 660]] }),
   giro(11, '2027-05-19', 'Gualdo Tadino', 'Scarperia (Mugello)', 220, 'hilly', 2150, 2,
-    'Längste Etappe des Giro: über den umbrischen und toskanischen Apennin mit vielen Anstiegen und Abfahrten im Mittelteil, Ziel auf der Rennstrecke von Mugello.'),
+    'Längste Etappe des Giro: über den umbrischen und toskanischen Apennin mit vielen Anstiegen und Abfahrten im Mittelteil, Ziel auf der Rennstrecke von Mugello.',
+    { points: [[0, 416, 'Gualdo Tadino'], [20.2, 490, 'Gubbio'], [68.7, 284, 'Città di Castello'], [110.5, 247, 'Arezzo'], [140.6, 144, 'Montevarchi'], [191.1, 551, 'Vetta Le Croci', '?'], [212.6, 288, 'Scarperia'], [220, 255, 'Autodromo del Mugello']],
+      shape: [[5, 445], [13, 445], [26.6, 435], [32.7, 375], [35.8, 390], [38.9, 320], [42.5, 390], [46.5, 275], [51, 250], [60.3, 275], [78.6, 295], [87.8, 295], [95.5, 400], [101, 480], [105.2, 285], [118.4, 275], [124.5, 250], [130.7, 260], [133.7, 170], [152, 150], [161.3, 150], [162.8, 195], [165.9, 140], [172, 150], [179.6, 105], [185.7, 170], [193.4, 465], [198, 320], [201, 240], [204, 215], [208.7, 230], [216.3, 260]] }),
   giro(12, '2027-05-20', 'Montecatini Terme', 'Zeri (Passo dei Due Santi)', 173, 'mountain', 3400, 3,
     'Bartali-Etappe: neue Bergankunft am Passo dei Due Santi im Skigebiet Zum Zeri. Die meisten Höhenmeter kommen in der zweiten Hälfte – ein Tag für reine Kletterer.',
-    { finale: 'Bergankunft am Passo dei Due Santi (Zum Zeri).', climbs: [top('Passo dei Due Santi', 173, { alt: 1392 })] }),
+    { finale: 'Bergankunft am Passo dei Due Santi (Zum Zeri).',
+      points: [[0, 28, 'Montecatini Terme'], [5.6, 63, 'Pescia'], [17.3, 18, 'Lunata'], [23.5, 37, 'Marlia'], [33.1, 70, 'Pastino'], [37.5, 90, 'Borgo a Mozzano'], [41.4, 117, 'Piano della Rocca'], [49.3, 157, 'Fornaci di Barga'], [53.6, 385, 'Barga'], [60, 208, 'Campia'], [68.7, 271, 'Castelnuovo di Garfagnana'], [78.9, 480, 'Camporgiano'], [84, 522, 'Piazza al Serchio'], [88.2, 616, 'Gragnana'], [94.3, 839, 'Foce Carpinelli', '?'], [104.5, 332, 'Casola in Lunigiana'], [111.2, 168, 'Gragnola'], [116, 131, 'Soliera'], [124.9, 67, 'Aulla'], [136.4, 130, 'Villafranca in Lunigiana'], [140.5, 149, 'Filattiera'], [148.2, 241, 'Pontremoli'], [165.4, 745, 'Zeri'], [173, 1392, 'Passo dei Due Santi', '?', 8.7, 8.7, 13]],
+      shape: [[154, 470], [158.7, 600], [161.5, 665], [163.2, 650], [164.3, 665]] }),
   giro(13, '2027-05-21', 'Borgo Val di Taro', 'Reggio Emilia', 176, 'flat', 750, 1,
-    'Aus dem Apennin bei Parma hinunter in die Po-Ebene: anfangs leichte Anstiege, dann schnell und gerade – vermutlich ein Massensprint in Reggio Emilia.'),
+    'Aus dem Apennin bei Parma hinunter in die Po-Ebene: anfangs leichte Anstiege, dann schnell und gerade – vermutlich ein Massensprint in Reggio Emilia.',
+    { points: [[0, 385, 'Borgo Val di Taro'], [48.6, 115, 'Collecchio'], [78.1, 389, 'Borsea', '?'], [92.5, 99, 'Montecchio Emilia'], [133, 23, 'Guastalla'], [156, 32, 'Correggio'], [176, 55, 'Reggio Emilia']],
+      shape: [[5.6, 355], [12.9, 290], [20.2, 240], [24.3, 275], [26.3, 210], [32.4, 170], [39.7, 120], [47, 100], [55.5, 160], [59.2, 180], [64, 160], [71.3, 160], [73.3, 190], [81.1, 380], [82.3, 315], [84.7, 140], [88.4, 100], [98, 42]] }),
   giro(14, '2027-05-22', 'Cantù', 'Piani di Bobbio/Valtorta', 187, 'mountain', 4900, 4,
     'Bergetappe in den Lombardischen Voralpen mit 4.900 Höhenmetern: Madonna del Ghisallo, Culmine di San Pietro, Miragolo San Salvatore und Alino, zum Schluss hinauf zu den Liften der Piani di Bobbio – eine der großen Prüfungen der zweiten Woche.',
-    { finale: 'Schlussanstieg von Valtorta zu den Piani di Bobbio: 10,1 km mit 9 %, Rampen bis 18 %.', climbs: [top('Piani di Bobbio', 187, { len: 10.1, grad: 9, max: 18 })] }),
+    { finale: 'Schlussanstieg von Valtorta zu den Piani di Bobbio: 10,1 km mit 9 %, Rampen bis 18 %.',
+      points: [[0, 371, 'Cantù Arena'], [3.1, 353, 'Alzate Brianza'], [7.7, 342, 'Erba'], [15.9, 392, 'Canzo'], [19.3, 495, 'Maglio'], [25.7, 754, 'Madonna del Ghisallo', '?'], [34.4, 275, 'Regatola (Bellagio)'], [42.6, 206, 'Onno'], [53.7, 201, 'Lecco'], [63, 672, 'Ballabio'], [66.1, 723, 'Colle Balisio'], [69.9, 748, 'Barzio'], [80.4, 1254, 'Culmine di San Pietro', '?'], [91, 765, 'Olda'], [97.1, 798, 'Peghera'], [102.3, 772, 'Gerosa'], [111, 418, 'Brembilla'], [115.8, 291, 'Ponti'], [119.3, 308, 'Zogno'], [129, 945, 'Miragolo San Salvatore', '?'], [134.2, 585, 'Bivio di Selvino'], [138.4, 448, 'Follo'], [142.6, 326, 'Ambria'], [146.5, 357, 'San Pellegrino Terme'], [150, 687, 'Alino', '?'], [154.2, 386, 'San Giovanni Bianco'], [157.2, 450, 'Camerata Cornello'], [165, 519, 'Piazza Brembana'], [168.2, 540, 'Olmo al Brembo'], [176.9, 776, 'Forno Nuovo'], [179.1, 933, 'Valtorta'], [187, 1682, 'Piani di Bobbio', '?', 10.1, 9, 18]],
+      shape: [[11.2, 369], [29.4, 690], [93.4, 690], [100.7, 880]] }),
   giro(15, '2027-05-23', 'Monza', 'Mailand', 37.3, 'itt', 150, 3,
-    'Flaches, schnelles Einzelzeitfahren vom Autodromo Nazionale in Monza nach Mailand – für die Spezialisten und möglicherweise entscheidend für die Gesamtwertung. Danach der zweite Ruhetag.'),
+    'Flaches, schnelles Einzelzeitfahren vom Autodromo Nazionale in Monza nach Mailand – für die Spezialisten und möglicherweise entscheidend für die Gesamtwertung. Danach der zweite Ruhetag.',
+    { points: [[0, 187, 'Monza (Autodromo Nazionale)'], [12.3, 169, 'Concorezzo'], [22.8, 135, 'Cernusco sul Naviglio'], [33.6, 131, 'Piazzale Loreto'], [37.3, 120, 'Mailand']],
+      shape: [[3, 190], [28, 127]] }),
   giro(16, '2027-05-25', 'Sondrio', 'Aprica', 192, 'mountain', 5700, 5,
     'Königsetappe mit 5.700 Höhenmetern und zum ersten Mal der Folge Mortirolo – Gavia – Mortirolo. Der Passo Gavia (2.618 m) ist die Cima Coppi, der höchste Punkt des Giro, und nach 13 Jahren zurück. Ziel in Aprica, dem Ort großer Giro-Geschichten.',
-    { finale: 'Der Mortirolo von Mazzo di Valtellina: 12,8 km mit 10,1 %, Rampen bis 18 %. Ziel in Aprica.' }),
+    { finale: 'Der Mortirolo von Mazzo di Valtellina: 12,8 km mit 10,1 %, Rampen bis 18 %. Ziel in Aprica.',
+      points: [[0, 294, 'Sondrio'], [14, 375, 'Tresenda'], [23.5, 433, 'Tirano'], [28.7, 522, 'Lovero'], [32.8, 552, 'Mazzo di Valtellina'], [45.2, 1854, 'Passo del Mortirolo', '?', 12.8, 10.1, 18], [55.9, 1058, 'Monno'], [62.8, 1055, 'Vezza d\'Oglio'], [68.8, 1144, 'Temù'], [72.2, 1240, 'Ponte di Legno'], [78.4, 1514, 'Bivio di Pezzo'], [91.5, 2618, 'Passo di Gavia', 'CC', 16.5, 8, 16], [104.7, 1734, 'Santa Caterina Valfurva'], [112.5, 1347, 'Sant\'Antonio'], [117.1, 1202, 'Bormio'], [122.5, 1126, 'Cepina'], [131.5, 953, 'Le Prese'], [135.7, 857, 'Sondalo'], [141.2, 653, 'Grosio'], [146.3, 552, 'Mazzo di Valtellina'], [158.7, 1854, 'Passo del Mortirolo', '?', 12.8, 10.1, 18], [169.4, 1058, 'Monno'], [176.4, 688, 'Edolo'], [181.9, 890, 'Santicolo'], [184.5, 933, 'Corteno Golgi'], [192, 1173, 'Aprica', '?']],
+      shape: [[33.75, 565], [57.8, 900], [74.9, 1298], [147.25, 565]] }),
   giro(17, '2027-05-26', 'Chiari', 'Vo’', 194, 'hilly', 1100, 2,
-    'Erst flach, dann ein schweres Finale in den Euganeischen Hügeln: mehrere kurze, steile „Muri“ kurz vor dem Ziel in Vo’.'),
+    'Erst flach, dann ein schweres Finale in den Euganeischen Hügeln: mehrere kurze, steile „Muri“ kurz vor dem Ziel in Vo’.',
+    { points: [[0, 119, 'Chiari'], [65.4, 121, 'Solferino'], [106.4, 29, 'Isola della Scala'], [141, 22, 'Cologna Veneta'], [173.4, 268, 'Passo Roverello', '?'], [185, 293, 'Castelnuovo', '?'], [194, 21, 'Vo’']],
+      shape: [[7, 100], [31.6, 90], [53, 120], [69.3, 143], [77.4, 50], [80.1, 95], [82.8, 50], [166.5, 40], [169.2, 75], [177.3, 110], [180, 75], [188.1, 155], [190.8, 110]] }),
   giro(18, '2027-05-27', 'Rovereto', 'Madonna di Campiglio', 154, 'mountain', 4450, 4,
     'Bergetappe ganz im Trentino mit immer härteren Anstiegen: zwischen Ponte Arche und Spiazzo eine Schleife von rund 50 km mit zweimal Passo Durone und dem schweren Passo Daone. Der Schlussanstieg nach Madonna di Campiglio lädt zu Angriffen ein.',
-    { finale: 'Schlussanstieg nach Madonna di Campiglio.', climbs: [top('Madonna di Campiglio', 154)] }),
+    { finale: 'Schlussanstieg nach Madonna di Campiglio.',
+      points: [[0, 214, 'Rovereto'], [3.9, 197, 'Mori'], [12.9, 212, 'Nago'], [14.9, 69, 'Torbole'], [18.3, 77, 'Riva del Garda'], [25.8, 427, 'Tenno'], [29.8, 601, 'Lago di Tenno'], [34.6, 763, 'Passo Ballino', '?'], [41.4, 486, 'Vigo Lomaso'], [45.4, 530, 'Poia'], [48.1, 400, 'Ponte Arche'], [53.9, 676, 'Cavrasto'], [58.7, 1020, 'Passo Durone', '?'], [66.9, 565, 'Tione di Trento'], [73.1, 625, 'Vigo Rendena'], [76.2, 652, 'Spiazzo'], [83.3, 1292, 'Passo Daone', '?'], [91.5, 525, 'Preore'], [101.3, 664, 'Stenico'], [105.2, 400, 'Ponte Arche'], [111, 676, 'Cavrasto'], [115.8, 1020, 'Passo Durone', '?'], [124, 565, 'Tione di Trento'], [130.2, 625, 'Vigo Rendena'], [133.3, 652, 'Spiazzo'], [137, 716, 'Caderzone Terme'], [140.9, 775, 'Pinzolo'], [142, 805, 'Carisolo'], [146.9, 1127, 'Sant\'Antonio di Mavignola'], [154, 1514, 'Madonna di Campiglio', '?', 12.5, 5.7, 9]],
+      shape: [[37.9, 735], [43.2, 600], [95, 570]] }),
   giro(19, '2027-05-28', 'Rovereto', 'Sacile', 199, 'hilly', 3000, 2,
-    'Gleich zu Beginn die Anstiege von Vigolo Vattaro und Bieno, dann lange bergab und flach. Im Finale die kurzen, steilen Rampen von Montaner und Castello di Caneva vor dem Ziel in Sacile – ein Tag für Angreifer.'),
+    'Gleich zu Beginn die Anstiege von Vigolo Vattaro und Bieno, dann lange bergab und flach. Im Finale die kurzen, steilen Rampen von Montaner und Castello di Caneva vor dem Ziel in Sacile – ein Tag für Angreifer.',
+    { points: [[0, 175, 'Rovereto'], [19.6, 718, 'Vigolo Vattaro', '?'], [45.4, 391, 'Borgo Valsugana'], [57.9, 887, 'Bieno', '?'], [95.1, 274, 'Feltre'], [138.2, 259, 'Miane'], [164.6, 88, 'San Martino – Colle Umberto'], [173.1, 310, 'Montaner', '?'], [188.1, 201, 'Sarone'], [199, 22, 'Sacile']],
+      shape: [[7.5, 255], [9.7, 235], [11.6, 400], [15.2, 600], [21.3, 650], [24.1, 470], [26.8, 460], [32.4, 500], [35.2, 460], [40.7, 500], [43.5, 430], [47.6, 420], [50.4, 600], [60.1, 885], [63.4, 845], [69.2, 910], [73.9, 600], [76.7, 500], [79.4, 520], [82.2, 400], [86.4, 370], [107.1, 300], [116.8, 260], [125.1, 270], [129.3, 340], [133.7, 440], [136.2, 370], [145.9, 300], [154.2, 290], [158.3, 220], [169.4, 220], [176.3, 180], [181.8, 125], [191.5, 115], [195.7, 85]] }),
   giro(20, '2027-05-29', 'Pordenone', 'Monte Zoncolan', 180, 'mountain', 3600, 5,
     'Letzte große Bergetappe über Passo Duron (1.069 m) und Sella Valcalda (958 m) zum Monte Zoncolan – seit Froomes Sieg 2018 nicht mehr von dieser Seite gefahren und wohl die Entscheidung über das Rosa Trikot.',
-    { finale: 'Monte Zoncolan von Ovaro: 10,1 km mit 11,9 %, Rampen bis 22 %, die steilsten Stücke in der Mitte.', climbs: [top('Monte Zoncolan', 180, { len: 10.1, grad: 11.9, max: 22, alt: 1730 })] }),
+    { finale: 'Monte Zoncolan von Ovaro: 10,1 km mit 11,9 %, Rampen bis 22 %, die steilsten Stücke in der Mitte.',
+      points: [[0, 25, 'Pordenone'], [7.6, 14, 'Azzano Decimo'], [15.1, 12, 'Cinto Caomaggiore'], [19.7, 13, 'Sesto al Reghena'], [27, 15, 'Cordovado'], [31.2, 14, 'Morsano al Tagliamento'], [39, 17, 'Varmo'], [49.2, 42, 'Codroipo'], [53.8, 65, 'Gradisca'], [64.6, 112, 'Dignano'], [69.8, 130, 'Spilimbergo'], [76.9, 181, 'Valeriano'], [80.4, 199, 'Pinzano al Tagliamento'], [87.1, 263, 'Forgaria nel Friuli'], [95.1, 178, 'Peonis'], [103.7, 203, 'Alesso'], [108.2, 201, 'Somplago'], [118.1, 319, 'Tolmezzo'], [125, 397, 'Cedarchis'], [131.6, 561, 'Bivio di Chiaulis'], [137.1, 648, 'Paularo'], [141.4, 1069, 'Passo Duron', '?'], [144.8, 896, 'Ligosullo'], [152.5, 568, 'Paluzza'], [154.4, 607, 'Cercivento'], [159.9, 958, 'Sella Valcalda', '?'], [166.3, 564, 'Comeglians'], [170, 530, 'Ovaro'], [180, 1730, 'Monte Zoncolan', '?', 10.1, 11.9, 22]],
+      shape: [[88.3, 275], [171.65, 681], [172.15, 683], [178.07, 1567], [179.13, 1645]] }),
   giro(21, '2027-05-30', 'Rom', 'Rom', 131, 'flat', 500, 1,
-    'Flache Schlussetappe mit einem rund 9 km langen Stadtkurs, achtmal durch die Straßen Roms, Ziel am Circus Maximus – traditionell ein Massensprint.'),
+    'Flache Schlussetappe: erst über Ostia ans Meer, dann auf einen 9,5 km langen Stadtkurs durch Rom – nach der ersten Zieldurchfahrt noch acht Runden, Ziel am Circus Maximus. Traditionell ein Massensprint.',
+    { points: [[0, 32, 'Rom'], [20.1, 4, 'Ostia'], [55.1, 26, 'Rom (1. Zieldurchfahrt)'], [131, 26, 'Rom']],
+      shape: [[3, 45], [6, 32], [9, 48], [12, 30], [30, 15], [32, 45], [34, 25], [36.5, 40]] }),
 ];
 
 const TOUR: SeasonStage[] = [
@@ -257,7 +314,7 @@ export const SEASON_2027: SeasonTour[] = [
   {
     id: 'giro-2027',
     name: "Giro d'Italia 2027",
-    source: 'Streckenpräsentation vom 3.11.2026 (giroditalia.it)',
+    source: 'Profil giroditalia.it (Streckenpräsentation 3.11.2026)',
     routeSource: 'offizielle Streckenpräsentation vom 3.11.2026 (giroditalia.it)',
     // Reglement wie 2026 (Bergpunkte, Zwischensprints, Zeitbonus, Red Bull KM)
     info: {
@@ -302,15 +359,16 @@ export const SEASON_2027: SeasonTour[] = [
   {
     id: 'vuelta-2027',
     name: 'La Vuelta 2027',
-    source: 'Unipublic: 4.–26. September, Start in Santiago de Compostela, Ziel in Madrid; Strecke folgt im Dezember 2026',
+    source: 'Unipublic: 4.–26. September, Start in Santiago de Compostela, Ziel in Madrid; Strecke folgt am 14. Januar 2027',
     stages: [],
   },
 ];
 
-/** Höhenprofil aus den Durchfahrtsorten, ergänzt um den Fuß jedes Anstiegs (Gipfelhöhe − Länge × Steigung) */
+/** Höhenprofil aus den Durchfahrtsorten und Zusatzpunkten, ergänzt um den Fuß jedes Anstiegs (Gipfelhöhe − Länge × Steigung) */
 export function profilePoints(stage: SeasonStage): [number, number][] {
   const pts = new Map<number, number>();
   for (const w of stage.waypoints ?? []) pts.set(w.km, w.alt);
+  for (const [km, alt] of stage.shape ?? []) pts.set(km, alt);
   for (const c of stage.climbs ?? []) {
     if (c.len === undefined || c.grad === undefined || c.alt === undefined) continue;
     const foot = Math.round((c.km - c.len) * 10) / 10;

@@ -500,7 +500,7 @@ export const SCAPES = {
       valleys: ['Piano Grande', 'Valnerina', 'Valle Umbra', 'Piana di Santa Scolastica', 'Valle del Topino'],
       forests: forests.itApp,
       lakes: ['Lago di Piediluco', 'Lago Trasimeno', 'Lago di Fiastra', 'Nera'],
-      hills: ['Forca di Presta', 'Forca Ventolosa', 'Colli di Montefalco', 'Monte Subasio'],
+      hills: ['Forca di Presta', 'Forca Ventosola', 'Colli di Montefalco', 'Monte Subasio'],
       passes: IT_APP,
     },
   }),
