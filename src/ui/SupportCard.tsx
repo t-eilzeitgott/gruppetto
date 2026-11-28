@@ -23,7 +23,8 @@ export function SupportCard({ compact }: { compact?: boolean }) {
   );
 }
 
-function SupportSheet({ onClose }: { onClose: () => void }) {
+/** Ko-fi-Formular als Sheet (auch aus der Pro-Karte im Profil) */
+export function SupportSheet({ onClose }: { onClose: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const closing = useRef(false);

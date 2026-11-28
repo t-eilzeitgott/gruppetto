@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useApp } from '../app/context';
 import { useTourData } from '../app/hooks';
 import { source, BUILD_ID } from '../app/config';
-import { SupportCard } from '../ui/SupportCard';
+import { SupportCard, SupportSheet } from '../ui/SupportCard';
+import { SUPPORT_ENABLED } from '../app/support';
 import { invalidate, resetCache, useQuery } from '../app/query';
 import { setThemePref, useThemePref, type ThemePref } from '../app/theme';
 import { DEFAULT_SCALE, DEFAULT_TIP_LIMIT, bonusPointsOf, rulesOf, tourTipLimit } from '../lib/scoring';
@@ -319,9 +320,11 @@ export function Rules({ data }: { data?: TourData }) {
   );
 }
 
+/** Pro gibt es als Dankeschön für eine Unterstützung auf Ko-fi; danach fragt man das Badge an, der Admin schaltet frei. */
 function ProCard() {
   const { me } = useApp();
   const act = useAction();
+  const [kofi, setKofi] = useState(false);
   const requested = !!me.pro_requested_at;
   const toggle = (on: boolean) => act.run(async () => {
     await source.requestPro(on);
@@ -333,25 +336,28 @@ function ProCard() {
     <section className="card card--accent pro-card" aria-labelledby="pro-title">
       <div className="pro-card__head">
         <h2 id="pro-title" className="card__title">gruppetto Pro</h2>
-        {me.is_pro ? <ProBadge large /> : <p className="pro-card__price">2,99&nbsp;€<span> / Monat</span></p>}
+        {me.is_pro ? <ProBadge large /> : SUPPORT_ENABLED ? <span className="pro-card__via"><Icon name="coffee" size={18} />Ko-fi</span> : null}
       </div>
       {me.is_pro ? (
-        <p className="muted">Dein Pro-Abo ist aktiv. Das Abzeichen siehst du und alle anderen neben deinem Namen.</p>
+        <p className="muted">Dein Pro-Badge ist aktiv – danke fürs Unterstützen! Du und alle anderen sehen es neben deinem Namen.</p>
       ) : (
         <>
           <ul>
             <li><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" /></svg><span>Legendäres Badge am Profil</span></li>
           </ul>
+          {SUPPORT_ENABLED ? <p className="muted">Unterstütze gruppetto auf Ko-fi – als Dankeschön schaltet der Admin dein Badge frei.</p> : null}
           <p className="hint">Hab ein <span className="accent" role="img" aria-label="Herz">♥</span> für arme Entwickler.</p>
           {requested ? <p className="muted">Angefragt – sobald der Admin freischaltet, erscheint dein Badge.</p> : null}
           {act.error ? <ErrorBox error={act.error} /> : null}
+          {SUPPORT_ENABLED ? <Button full icon="coffee" onClick={() => setKofi(true)}>Auf Ko-fi unterstützen</Button> : null}
           {requested ? (
-            <Button variant="secondary" full onClick={() => toggle(false)} busy={act.busy}>Anfrage zurückziehen</Button>
+            <Button variant="ghost" full size="sm" onClick={() => toggle(false)} busy={act.busy}>Anfrage zurückziehen</Button>
           ) : (
-            <Button full onClick={() => toggle(true)} busy={act.busy}>Pro anfragen</Button>
+            <Button variant="secondary" full onClick={() => toggle(true)} busy={act.busy}>{SUPPORT_ENABLED ? 'Unterstützt? Badge anfragen' : 'Pro anfragen'}</Button>
           )}
         </>
       )}
+      {kofi ? <SupportSheet onClose={() => setKofi(false)} /> : null}
     </section>
   );
 }

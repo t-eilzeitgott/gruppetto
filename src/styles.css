@@ -638,8 +638,8 @@ a.person-row:hover { background: var(--surface); }
 
 .pro-card { gap: 14px; }
 .pro-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.pro-card__price { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
-.pro-card__price span { font-size: 15px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.pro-card__via { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.pro-card__via svg { color: var(--accent); }
 .pro-card ul { display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; }
 .pro-card li { display: flex; align-items: flex-start; gap: 8px; }
 .pro-card li svg { color: var(--accent); margin-top: 1px; }
