@@ -1,12 +1,10 @@
 /**
  * App-Intro (in index.html, läuft schon vor dem Skript): Die App sagt Bescheid, wann es weitergeht – sobald die
- * Startseite mit Inhalt steht und das erste Spiel vorgewärmt ist. Spätestens nach CAP ms reicht der Inhalt
- * (das Vorwärmen läuft dann im Hintergrund weiter).
+ * Startseite mit Inhalt steht. Auf die 3D-Welt der Minispiele wartet der Start nicht: sie entsteht erst, wenn das
+ * Intro weg ist (introGone, app/warm.ts).
  */
 type IntroApi = { finish: (target: Element | null) => void };
 
-const CAP = 2600;
-const ready = new Set<'content' | 'warm'>();
 let ended = false;
 
 function api(): IntroApi | undefined {
@@ -18,28 +16,20 @@ export function introActive(): boolean {
   return !ended && !!api() && !!document.getElementById('intro');
 }
 
-export function introReady(part: 'content' | 'warm') {
-  if (ended) return;
-  ready.add(part);
-  if (ready.has('content') && (ready.has('warm') || performance.now() > CAP)) endIntro();
-}
-
-if (typeof window !== 'undefined') {
-  window.setTimeout(() => { if (ready.has('content')) endIntro(); }, Math.max(0, CAP - performance.now()));
+/** der Inhalt steht: weiter zur App */
+export function introReady() {
+  endIntro();
 }
 
 /**
- * Wartet, bis die Hauptbewegung des Intros durch ist (der Punkt hat aufgesetzt) – erst dann Schweres beginnen
- * (3D-Welt vorwärmen). Ohne Intro sofort, spätestens nach 1,8 s.
+ * Wartet, bis das Intro ganz weg ist – erst dann Schweres beginnen (Spiele laden, 3D-Welt vorwärmen), sonst
+ * konkurriert es mit dem Start um Leitung, Rechenzeit und Grafik. Ohne Intro sofort, spätestens nach 6 s.
  */
-export function introCalm(): Promise<void> {
-  const w = window as unknown as { __introLanded?: boolean };
-  if (w.__introLanded || !document.getElementById('intro')) return Promise.resolve();
+export function introGone(): Promise<void> {
+  if (!document.getElementById('intro')) return Promise.resolve();
   return new Promise((ok) => {
-    let done = false;
-    const go = () => { if (!done) { done = true; ok(); } };
-    window.addEventListener('gruppetto-intro-landed', go, { once: true });
-    window.setTimeout(go, Math.max(0, 1800 - performance.now()));
+    window.addEventListener('gruppetto-intro-gone', () => ok(), { once: true });
+    window.setTimeout(ok, Math.max(0, 6000 - performance.now()));
   });
 }
 

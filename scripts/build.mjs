@@ -5,6 +5,7 @@ import * as esbuild from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const serve = process.argv.includes('--serve');
 const outdir = 'dist';
@@ -54,6 +55,14 @@ const js = outputs.find((f) => f.endsWith('.js') && /(^|\/)main\.tsx$/.test(resu
 const css = outputs.find((f) => f.endsWith('.css') && f.includes('app-'));
 const rel = (p) => p.replace(`${outdir}/`, '');
 
+// Startskript: das Hauptskript und alles, was es fest importiert (import() zählt nicht). Diese Teile stehen als
+// modulepreload im Kopf von index.html – sonst findet der Browser sie erst, wenn das Hauptskript geladen ist.
+const start = [js];
+for (const f of start) for (const i of result.metafile.outputs[f].imports) if (i.kind === 'import-statement' && !i.external && !start.includes(i.path)) start.push(i.path);
+// Wächter: die 3D-Engine (rund 500 KB gepackt) darf nie über einen festen Import in den Start geraten
+const heavy = [...new Set(start.flatMap((f) => Object.keys(result.metafile.outputs[f].inputs)))].filter((f) => /vendor\/three\/|abfahrt\/render3d\.ts$/.test(f));
+if (heavy.length) throw new Error(`3D-Engine im Startskript (fester Import statt import()): ${heavy.join(', ')}`);
+
 // Startansicht: dieselben Platzhalter wie in der App, statisch in index.html (sichtbar, bevor das Skript läuft)
 await esbuild.build({
   entryPoints: ['scripts/boot.tsx'],
@@ -85,7 +94,12 @@ const introJs = intro.outputFiles[0].text.trim().replace(/<\/script/gi, '<\\/scr
 
 let html = await readFile('index.html', 'utf8');
 html = html
-  .replace('<!--CSS-->', css ? `<link rel="stylesheet" href="${rel(css)}">` : '')
+  .replace('<!--CSS-->', [
+    // Verbindung zur Datenbank schon aufbauen, während das Skript lädt
+    ...(url ? [`<link rel="preconnect" href="${new URL(url).origin}" crossorigin>`] : []),
+    ...start.map((f) => `<link rel="modulepreload" href="${rel(f)}">`),
+    ...(css ? [`<link rel="stylesheet" href="${rel(css)}">`] : []),
+  ].join('\n  '))
   .replace('<!--JS-->', `<script type="module" src="${rel(js)}"></script>`)
   .replace('<!--BOOT-->', () => boot)
   .replace('/*INTRO*/', () => introJs)
@@ -95,7 +109,9 @@ html = html
 await writeFile(`${outdir}/index.html`, html);
 await cp('public', outdir, { recursive: true });
 
-console.log(`\nBuild fertig (${url ? 'mit Supabase' : 'Demo-Modus, keine Supabase-Variablen'}) → ${outdir}/`);
+const kb = (await Promise.all(start.map((f) => readFile(f)))).reduce((a, b) => a + gzipSync(b).length, 0) / 1024;
+console.log(`\nStartskript: ${start.length} Dateien, ${Math.round(kb)} KB gepackt`);
+console.log(`Build fertig (${url ? 'mit Supabase' : 'Demo-Modus, keine Supabase-Variablen'}) → ${outdir}/`);
 
 if (serve) {
   const types = {
