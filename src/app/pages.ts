@@ -17,6 +17,8 @@ export const AkkuPage = lazyPage(() => import('../pages/Akku').then((m) => m.Akk
 export function prefetchGames() {
   void ZeitfahrenPage.preload().then(() => GamePage.preload()).then(() => SprintPage.preload()).then(() => BergPage.preload()).then(() => GaragePage.preload()).then(() => JourneyPage.preload()).catch(() => undefined);
 }
+/** Admin-Bereich (Übersicht und Verwaltung) */
+export const AdminPage = lazyPage(() => import('../pages/admin/AdminRouter').then((m) => m.AdminRouter));
 /** Welt-Editor (Admin): 3D-Welt der Minispiele bearbeiten – wird nicht vorab geladen */
 export const WorldEditorPage = lazyPage(() => import('../pages/admin/AdminWorld').then((m) => m.WorldEditorPage));
 /** WebGPU-Test (Admin): Passabfahrt mit dem WebGPU-Renderer – wird nicht vorab geladen */

@@ -1,6 +1,7 @@
 /**
- * Beim Start vorwärmen (während des Intros): Spiel-Code laden und die 3D-Welt des wahrscheinlichsten
+ * Nach dem Start vorwärmen (sobald das Intro weg ist): Spiel-Code laden und die 3D-Welt des wahrscheinlichsten
  * Minispiels unsichtbar aufbauen (siehe game/abfahrt/pool.ts). Öffnet man es, steht die Welt sofort.
+ * Die 3D-Engine darf hier nie fest importiert werden – sie käme sonst mit in das Startskript (scripts/build.mjs prüft das).
  *
  * Danach folgt der Vorrat der Spielwahl auf der Startseite (warmGame): wählt man ein anderes Spiel, wird die
  * Bühne dafür umgebaut – die Shader bleiben, nur die Welt entsteht neu – und das Spiel öffnet ohne Wartezeit.
@@ -10,9 +11,8 @@ import type { GameId } from '../data/source';
 import { gameOrder } from '../game/games';
 import { selectedBike } from '../game/bikes';
 import { berlinDayKey } from '../game/abfahrt/rng';
-import { stageInUse, warmGameId } from '../game/abfahrt/pool';
 import { BergPage, GamePage, SprintPage, ZeitfahrenPage, prefetchGames } from './pages';
-import { introCalm, introReady } from './intro';
+import { introGone } from './intro';
 
 export interface WarmArgs {
   me: Profile;
@@ -55,12 +55,8 @@ export function startWarm(o: { me: Profile; tour: Tour | null; data: TourData | 
   if (started) return;
   started = true;
   const a = (args = makeArgs(o));
-  // erst, wenn die Hauptbewegung des Intros durch ist – sonst konkurriert der Aufbau der 3D-Welt (Shader, Texturen)
-  // mit dem Intro um Rechenzeit und Grafik
-  chain = introCalm().then(() => run(wanted ?? gameOrder(o.kind)[0]?.id ?? 'abfahrt', a, false)).catch(() => undefined).finally(() => {
-    introReady('warm');
-    prefetchGames();
-  });
+  // erst, wenn die Startseite frei steht und ihre ersten Bilder durch sind
+  chain = introGone().then(() => new Promise<void>((r) => { window.setTimeout(r, 500); })).then(() => run(wanted ?? gameOrder(o.kind)[0]?.id ?? 'abfahrt', a, false)).catch(() => undefined).finally(prefetchGames);
 }
 
 /**
@@ -73,7 +69,7 @@ export function warmGame(id: GameId) {
   window.clearTimeout(timer);
   timer = window.setTimeout(() => {
     const a = args;
-    if (!a || stageInUse() || warmGameId() === id) return;
-    chain = chain.then(() => (warmGameId() === id || stageInUse() || wanted !== id ? undefined : run(id, { ...a, bike: selectedBike() }, true))).catch(() => undefined);
+    if (!a) return;
+    chain = chain.then(() => import('../game/abfahrt/pool')).then((pool) => (pool.warmGameId() === id || pool.stageInUse() || wanted !== id ? undefined : run(id, { ...a, bike: selectedBike() }, true))).catch(() => undefined);
   }, 450);
 }

@@ -4,11 +4,11 @@ import { endIntro, introReady } from './intro';
 import { startWarm } from './warm';
 import { stageOfDay } from '../game/abfahrt/sprintRiders';
 import { berlinDayKey } from '../game/abfahrt/rng';
-import { refreshOnFocus, resetCache } from './query';
+import { refreshOnFocus, resetCache, useQuery } from './query';
 import { useRoute } from './router';
 import { AppContext } from './context';
 import { setTourTheme } from './theme';
-import { rememberRaceDays } from './raceDays';
+import { rememberRaceDays, wasMember } from './raceDays';
 import { LIVE_CONFIGURED, source } from './config';
 import { Shell } from '../ui/Shell';
 import { Button, Empty, ErrorBox, ToastHost } from '../ui/kit';
@@ -25,7 +25,7 @@ import { RiderPage } from '../pages/Rider';
 import { RidersPage } from '../pages/Riders';
 import { ClimbsPage } from '../pages/Climbs';
 import { Suspense } from 'react';
-import { AkkuPage, BergPage, GamePage, GaragePage, JourneyPage, SprintPage, WorldEditorPage, ZeitfahrenPage, GpuTestPage, RaceGpuPage, TtGpuPage, TaktTestPage } from './pages';
+import { AdminPage, BergPage, GamePage, GaragePage, JourneyPage, SprintPage, ZeitfahrenPage } from './pages';
 import { AppSkeleton, RouteSkeleton } from '../ui/skeleton';
 import { DemoBanner } from '../ui/Shell';
 import { PageBoundary } from '../ui/PageBoundary';
@@ -34,21 +34,17 @@ import { LobbyDirector } from '../ui/Live';
 import { Profile } from '../pages/Profile';
 import { GroupPage } from '../pages/Group';
 import { Datenschutz, Impressum } from '../pages/Legal';
-import { AdminHome } from '../pages/admin/AdminHome';
-import { AdminTours } from '../pages/admin/AdminTours';
-import { AdminStages } from '../pages/admin/AdminStages';
-import { AdminRiders } from '../pages/admin/AdminRiders';
-import { AdminResults } from '../pages/admin/AdminResults';
-import { AdminBonus } from '../pages/admin/AdminBonus';
-import { AdminMembers } from '../pages/admin/AdminMembers';
-import { AdminSync } from '../pages/admin/AdminSync';
-import { AdminIntro } from '../pages/admin/AdminIntro';
 import { BONUS_CATEGORIES, type BonusCategory, type Profile as ProfileT, type Tour as TourT } from '../lib/types';
 
 export function App() {
   const userId = useAuthUser();
   const me = useMe();
   const route = useRoute();
+  // Rundfahrten und Mitglieder gleich mit dem Profil holen statt danach (nur, wer auf diesem Gerät schon Mitglied
+  // war – ohne Beitritt gibt die Datenbank nichts her, die leere Antwort stünde sonst nach dem Beitritt kurz da)
+  const early = userId && wasMember();
+  useQuery(early ? 'tours' : null, () => source.loadTours());
+  useQuery(early ? 'members' : null, () => source.loadMembers());
 
   useEffect(() => {
     refreshOnFocus();
@@ -113,7 +109,7 @@ function MemberApp({ me }: { me: ProfileT }) {
   const ctx = useMemo(() => ({ me, tour, tours }), [me, tour, tours]);
   // andere Seite als die Startseite (z. B. Link aufs Spiel): sobald der Rahmen steht, darf das Intro gehen
   useEffect(() => {
-    if (!loading && first !== undefined) introReady('content');
+    if (!loading && first !== undefined) introReady();
   }, [loading, first]);
   const fullScreen = first === 'tipp' || first === 'spiel' || (first === 'bonus' && !!second) || (first === 'admin' && (second === 'akku' || second === 'welt' || second === 'gpu' || second === 'abfahrt' || second === 'takt'));
 
@@ -161,7 +157,7 @@ function MemberApp({ me }: { me: ProfileT }) {
         page = <GroupPage />;
         break;
       case 'admin':
-        page = me.is_admin ? <AdminRouter section={second} /> : <NotFound />;
+        page = me.is_admin ? <Suspense fallback={<RouteSkeleton parts={fullScreen ? ['spiel', 'akku'] : route.parts} />}><AdminPage section={second} /></Suspense> : <NotFound />;
         break;
       default:
         page = <NotFound />;
@@ -196,27 +192,6 @@ function WarmUp({ me, tour }: { me: ProfileT; tour: TourT | null }) {
     startWarm({ me, tour, data, names, kind: data ? stageOfDay(data.stages, berlinDayKey())?.kind ?? null : null });
   }, [me, tour, data, members, late]);
   return null;
-}
-
-function AdminRouter({ section }: { section?: string }) {
-  switch (section) {
-    case undefined: return <AdminHome />;
-    case 'rundfahrten': return <AdminTours />;
-    case 'etappen': return <AdminStages />;
-    case 'startliste': return <AdminRiders />;
-    case 'ergebnis': return <AdminResults />;
-    case 'bonus': return <AdminBonus />;
-    case 'mitglieder': return <AdminMembers />;
-    case 'automatik': return <AdminSync />;
-    case 'intro': return <AdminIntro />;
-    case 'akku': return <Suspense fallback={<RouteSkeleton parts={['spiel', 'akku']} />}><AkkuPage /></Suspense>;
-    case 'welt': return <Suspense fallback={<RouteSkeleton parts={['spiel', 'welt']} />}><WorldEditorPage /></Suspense>;
-    case 'gpu': return <Suspense fallback={<RouteSkeleton parts={['spiel', 'gpu']} />}><GpuTestPage /></Suspense>;
-    case 'takt': return <Suspense fallback={<RouteSkeleton parts={['spiel', 'gpu']} />}><TaktTestPage /></Suspense>;
-    case 'abfahrt': return <Suspense fallback={<RouteSkeleton parts={['spiel', 'abfahrt']} />}><RaceGpuPage /></Suspense>;
-    case 'zeitfahren': return <Suspense fallback={<RouteSkeleton parts={['spiel', 'abfahrt']} />}><TtGpuPage /></Suspense>;
-    default: return <NotFound />;
-  }
 }
 
 function NotFound() {

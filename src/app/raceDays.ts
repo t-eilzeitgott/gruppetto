@@ -8,6 +8,11 @@ import { berlinDayKey } from '../game/abfahrt/rng';
 
 const KEY = 'gruppetto.raceDays';
 
+/** War auf diesem Gerät schon ein Mitglied in der App? (der Speicher entsteht mit der ersten geladenen Rundfahrt) */
+export function wasMember(): boolean {
+  try { return localStorage.getItem(KEY) !== null; } catch { return false; }
+}
+
 export function rememberRaceDays(d: TourData) {
   try {
     const today = berlinDayKey();

@@ -12,7 +12,6 @@ declare global {
   interface Window {
     __intro?: { finish: (target: Element | null) => void };
     __introPick?: IntroPick;
-    __introLanded?: boolean;
   }
 }
 
@@ -55,7 +54,7 @@ function choose(force: string | null): IntroPick {
   // nicht angemeldet (Anmeldeseite), Browser ohne Web Animations oder automatische Prüfung: kein Intro
   let off = d.dataset.boot === 'none' || /[?&]demo=login\b/.test(qs);
   try { off = off || (!force && localStorage.getItem('gruppetto.nointro') === '1'); } catch { /* egal */ }
-  if (!el || off || !el.animate) { el?.remove(); markLanded(); return; }
+  if (!el || off || !el.animate) { el?.remove(); return; }
   const pristine = el.innerHTML;
   let pick = choose(force);
   window.__introPick = pick;
@@ -72,13 +71,12 @@ function choose(force: string | null): IntroPick {
 })();
 
 /**
- * Die Hauptbewegung des Intros ist durch (der Punkt hat aufgesetzt): die App darf jetzt Schweres tun (3D-Welt
- * vorwärmen, app/warm.ts) – vorher würde es mit dem Intro um Rechenzeit und Grafik konkurrieren
+ * Intro entfernen und der App Bescheid geben: sie darf jetzt Schweres tun (Spiele laden, 3D-Welt vorwärmen,
+ * app/warm.ts) – vorher würde es mit dem Start um Leitung, Rechenzeit und Grafik konkurrieren
  */
-function markLanded() {
-  if (window.__introLanded) return;
-  window.__introLanded = true;
-  window.dispatchEvent(new Event('gruppetto-intro-landed'));
+function leave(el: HTMLElement) {
+  el.remove();
+  window.dispatchEvent(new Event('gruppetto-intro-gone'));
 }
 
 function start(el: HTMLElement, pick: IntroPick) {
@@ -228,14 +226,11 @@ function start(el: HTMLElement, pick: IntroPick) {
     // Rückrufe und Aufsetzen (Hauptfaden – nur Nebensachen wie eine mitlaufende Uhr, nie die Bewegung selbst)
     const js = () => {
       fire();
-      if (!landed && now() >= LAND) { landed = true; if (!done) idle(); markLanded(); }
+      if (!landed && now() >= LAND) { landed = true; if (!done) idle(); }
       if (now() < END) requestAnimationFrame(js);
-      else markLanded();
     };
     requestAnimationFrame(js);
-    // (kommen gar keine Bilder, gilt es spätestens nach dem Ende der Sequenz als gelandet)
-    setTimeout(markLanded, END + 400);
-  } else { fire(); markLanded(); }
+  } else fire();
   // Sequenz zu Ende spielen: was noch fehlt, läuft in höchstens MAXREST ms (schneller, aber vollständig)
   // (Themen-Varianten dürfen etwas länger ausspielen – man soll sie ja sehen)
   const MAXREST = pick.id === 'base' ? 420 : 700;
@@ -286,7 +281,7 @@ function start(el: HTMLElement, pick: IntroPick) {
         ver?.animate([{ opacity: 0 }], { duration: 200, easing: 'ease', fill: 'forwards' });
         // gelandet: im selben Bild die echte Wortmarke zeigen und das Intro entfernen
         let gone = false;
-        const land = () => { if (gone) return; gone = true; d.classList.remove('intro-fly'); el.remove(); };
+        const land = () => { if (gone) return; gone = true; d.classList.remove('intro-fly'); leave(el); };
         fly.onfinish = land;
         setTimeout(land, 900);
       } else {
@@ -294,7 +289,7 @@ function start(el: HTMLElement, pick: IntroPick) {
         ver?.animate([{ opacity: 0 }], { duration: 200, easing: 'ease', fill: 'forwards' });
         fade(back, 0);
         fade(front, 0);
-        fade(bg, 0).onfinish = () => el.remove();
+        fade(bg, 0).onfinish = () => leave(el);
       }
     });
   };

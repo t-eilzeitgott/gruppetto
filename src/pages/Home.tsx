@@ -8,7 +8,7 @@ import { BONUS_CATEGORIES, type Stage, type Tour, type TourData } from '../lib/t
 import { Avatar, Countdown, Empty, ErrorBox, Link, LinkButton, cx, useTitle } from '../ui/kit';
 import { HomeSkeleton, Skel, firstContent } from '../ui/skeleton';
 import { prefetchGames } from '../app/pages';
-import { introReady } from '../app/intro';
+import { introGone, introReady } from '../app/intro';
 import { Icon } from '../ui/Icon';
 import { KindChip, lastName, riderName, stageRoute, useRefreshAtStart } from '../ui/bits';
 import { TourPicker, Wordmark } from '../ui/Shell';
@@ -321,17 +321,18 @@ export function Home() {
   // Inhalt, der erst während dieses Besuchs kommt, weich einblenden (aus dem Zwischenspeicher: sofort da)
   const waited = useRef(false);
   if (loading) { waited.current = true; firstContent(); } else if (!waited.current && data && members && firstContent()) waited.current = true;
-  // Spiele und Garage im Leerlauf vorab laden: der Wechsel ins Minispiel ohne Ladepause
+  // Spiele und Garage nach dem Start vorab laden: der Wechsel ins Minispiel ohne Ladepause
   useEffect(() => {
-    const idle = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const id = idle ? idle(() => prefetchGames(), { timeout: 2500 }) : window.setTimeout(prefetchGames, 1200);
-    return () => { if (!idle) window.clearTimeout(id); };
+    let id = 0;
+    let off = false;
+    void introGone().then(() => { if (!off) id = window.setTimeout(prefetchGames, 1200); });
+    return () => { off = true; window.clearTimeout(id); };
   }, []);
 
   // Intro beenden, sobald die Startseite mit Inhalt steht (oder es nichts zu laden gibt)
   const shown = !tour || !!error || (!loading && !!data && !!members);
   useEffect(() => {
-    if (shown) introReady('content');
+    if (shown) introReady();
   }, [shown]);
   useEffect(() => {
     if (!shown || newsOn) return;
