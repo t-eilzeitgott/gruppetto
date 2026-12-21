@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { prewarm } from '../game/abfahrt/pool';
-import type { WarmArgs } from '../app/warm';
 import { useApp } from '../app/context';
 import { useMembers, useTourData } from '../app/hooks';
 import { invalidate, useQuery } from '../app/query';
@@ -84,22 +82,6 @@ export function buildGhosts(rows: TtGhostRow[], members: Profile[], me: Profile,
     list.push({ id: r.user_id, name: m?.display_name ?? 'Jemand', color: m?.avatar_color ?? '#888888', bike: r.bike || 'allround', timeMs: r.time_ms, splits: r.splits, trace: r.trace, old });
   }
   return list;
-}
-
-/** Startbild des Zeitfahrens ohne Seite: beim App-Start unsichtbar vorwärmen (siehe app/warm.ts) */
-export function warmZeitfahren(a: WarmArgs, reuse = false): Promise<void> {
-  const town = stageRef('tt', a.tour?.name, a.data?.stages, a.day);
-  return prewarm(() => new TimeTrial({
-    dayKey: a.day,
-    names: a.names,
-    rider: a.me.display_name ?? 'Du',
-    kit: teamKit('gruppetto', '1', { bike: a.bike }),
-    town,
-    ghosts: [],
-    myBest: null,
-    onEvent: () => undefined,
-    onOver: () => undefined,
-  }), { accent: a.accent, dark: a.dark }, 'zeitfahren', reuse);
 }
 
 /** Minispiel „Zeitfahren“: 3 km gegen die Uhr, mit den Geistern der Runde auf der Strecke */

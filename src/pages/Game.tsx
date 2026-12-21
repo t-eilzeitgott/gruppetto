@@ -3,8 +3,7 @@ import { RunBoard } from './runBoard';
 import { GamePrep } from '../game/gamePrep';
 import { gameIntroReady } from '../app/gameIntro';
 import { RunTiles, ReportActions, Standing, Verdict, fmtKmh, standingOf, verdict } from './report';
-import { acquireStage, hasWarmStage, prewarm, releaseStage, watchStage, type Stage } from '../game/abfahrt/pool';
-import type { WarmArgs } from '../app/warm';
+import { acquireStage, hasWarmStage, releaseStage, watchStage, type Stage } from '../game/abfahrt/pool';
 import { afterPaint } from '../lib/afterPaint';
 import { useApp } from '../app/context';
 import { useMembers, useTourData } from '../app/hooks';
@@ -83,23 +82,6 @@ export function rankFor(totalKm: number) {
   while (i < RANKS.length - 1 && totalKm >= RANKS[i + 1][0]) i++;
   const next = RANKS[i + 1];
   return { name: RANKS[i][1], from: RANKS[i][0], to: next?.[0] ?? null, nextName: next?.[1] ?? null };
-}
-
-/** Startbild der Abfahrt ohne Seite: beim App-Start unsichtbar vorwärmen (siehe app/warm.ts) */
-export function warmAbfahrt(a: WarmArgs, reuse = false): Promise<void> {
-  return prewarm(() => new Abfahrt({
-    dayKey: a.day,
-    names: a.names,
-    venue: dayRef(a.tour?.name, a.data?.stages, a.day),
-    friends: [],
-    kit: teamKit('gruppetto', '27', { bike: a.bike }),
-    best: 0,
-    missions: dailyMissions(a.day),
-    missionsDone: new Set(),
-    tutorial: false,
-    onEvent: () => undefined,
-    onOver: () => undefined,
-  }), { accent: a.accent, dark: a.dark }, 'abfahrt', reuse);
 }
 
 export function readAccent(): string {
@@ -294,7 +276,7 @@ export function GamePage() {
     }
     // 3D erst nach dem ersten Bild aufbauen: Startkarte und Bühne stehen sofort, die Szene blendet ein
     const start = (): (() => void) | undefined => {
-      // fertige Bühne aus dem Vorrat (beim App-Start vorgewärmt) oder eine neue
+      // Bühne aus dem Vorrat (von einem Spiel vorhin) oder eine neue
       const warm = hasWarmStage();
       let st: Stage;
       try {
@@ -320,8 +302,7 @@ export function GamePage() {
       const offGov = onGfxSettings(() => { gov.reset(true); if (!low) renderer.setQuality(gov.quality); });
       // beim Neuaufbau läuft die Fahrt weiter
       if (!engineRef.current || (glGen === 0 && uiRef.current === 'ready')) engineRef.current = race.make();
-      // vorgewärmt: gleich ein Bild zeichnen – die Welt steht, bevor die Seite erscheint
-      // vorgewärmt: die Leinwand zeigt die Welt schon – sofort zeigen, ohne Einblenden (so bleibt der Übergang
+      // aus dem Vorrat: gleich ein Bild zeichnen, die Leinwand zeigt die Welt schon – sofort zeigen, ohne Einblenden (so bleibt der Übergang
       // von der Startseite ein Überblenden, kein Schwarz dazwischen)
       if (warm) { renderer.draw(engineRef.current!, 0); canvas.classList.add('is-instant', 'is-drawn'); }
       let raf = 0;
@@ -440,7 +421,7 @@ export function GamePage() {
         obs.disconnect();
       };
     };
-    // vorgewärmte Bühne: sofort (das erste Bild ist schon im Übergang zu sehen), sonst nach dem ersten Bild
+    // Bühne aus dem Vorrat: sofort (das erste Bild ist schon im Übergang zu sehen), sonst nach dem ersten Bild
     let stop: (() => void) | undefined;
     let cancel = () => {};
     if (hasWarmStage()) stop = start();

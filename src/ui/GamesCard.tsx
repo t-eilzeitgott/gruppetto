@@ -9,7 +9,8 @@ import { useApp } from '../app/context';
 import { useMembers } from '../app/hooks';
 import { invalidate, useQuery } from '../app/query';
 import { source } from '../app/config';
-import { warmGame } from '../app/warm';
+import { introGone } from '../app/intro';
+import { BUILD_ID } from '../app/config';
 import { gameIntroActive, gameIntroCovered, playGameIntro } from '../app/gameIntro';
 import { handOver, navigate } from '../app/router';
 import { afterPaint } from '../lib/afterPaint';
@@ -28,7 +29,7 @@ import { useBikes } from './useBikes';
 import { useJourney } from './useJourney';
 import { fmtKm, ROUTE, ROUTE_KM } from '../game/journey';
 import { BIKES, GARAGE_START } from '../game/bikes';
-import { passStamps } from '../game/passbook';
+import { passStampsCalm } from '../game/passbook';
 import { BoardSkeleton, SkelText } from './skeleton';
 import { useLive, useLiveWatch } from '../app/live';
 import { LobbyButton } from './Live';
@@ -82,7 +83,10 @@ function useBoard(game: GameId) {
 const NONE: GameBest[] = [];
 interface Board { loaded: boolean; error: boolean; rows: GameBest[]; today: boolean; day: string; season: GameBest[] | undefined }
 
-/** Zahl der gestempelten Pässe – aus den eigenen Läufen, in einer ruhigen Minute gerechnet (baut Strecken nach) */
+/** gemerkte Zahl der Pässe („Kennung|Zahl“) – nur neue Läufe, Etappen oder eine neue Version rechnen neu */
+const LS_PASSES = 'gruppetto.passCount';
+
+/** Zahl der gestempelten Pässe – aus den eigenen Läufen, in kleinen Portionen gerechnet (baut Strecken nach) */
 function usePassCount(tourName: string | null, stages: Stage[] | null): number | null {
   const runs = useQuery<GameRun[]>('game:runs:me', () => source.myRuns(GARAGE_START));
   const [n, setN] = useState<number | null>(null);
@@ -92,11 +96,18 @@ function usePassCount(tourName: string | null, stages: Stage[] | null): number |
   useEffect(() => {
     if (!data) return undefined;
     if (data.length === 0) { setN(0); return undefined; }
+    const tag = `${BUILD_ID}|${sig}|`;
+    try {
+      const saved = localStorage.getItem(LS_PASSES);
+      if (saved?.startsWith(tag)) { setN(Number(saved.slice(tag.length)) || 0); return undefined; }
+    } catch { /* dann rechnen */ }
     let on = true;
-    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const go = () => { if (!on) return; try { setN(passStamps(data, tourName, stages).length); } catch { setN(0); } };
-    const h = idle ? idle(go, { timeout: 2500 }) : window.setTimeout(go, 600);
-    return () => { on = false; if (!idle) window.clearTimeout(h); };
+    void introGone().then(() => passStampsCalm(data, tourName, stages, () => on)).then((list) => {
+      if (!on || !list) return;
+      setN(list.length);
+      try { localStorage.setItem(LS_PASSES, tag + list.length); } catch { /* egal */ }
+    }).catch(() => { if (on) setN(0); });
+    return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
   return n;
@@ -185,7 +196,6 @@ export function GamesCard({ stageKind = null, tourName = null, stages = null }: 
     if (el) el.scrollLeft = idxRef.current * width();
     tabs.current?.style.setProperty('--i', String(idxRef.current));
     markGame(GAMES[idxRef.current].id);
-    warmGame(GAMES[idxRef.current].id);
   }, []);
   // Bestenlisten geladen: Höhe der Spiele merken – beim nächsten Laden (Platzhalter, Ladezustand) genauso hoch,
   // statt erst mit drei grauen Zeilen und dann mit der vierten Zeile oder dem Hinweis „überholt“ zu springen
@@ -201,7 +211,7 @@ export function GamesCard({ stageKind = null, tourName = null, stages = null }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, alertSig, ...boards]);
   const onScroll = () => {
-    // ein laufender Umbau der 3D-Bühne tritt zurück, solange gewischt wird
+    // aufschiebbare Arbeit tritt zurück, solange gewischt wird
     markUiBusy(500);
     if (!raf.current) {
       raf.current = requestAnimationFrame(() => {
@@ -214,13 +224,12 @@ export function GamesCard({ stageKind = null, tourName = null, stages = null }: 
         if (i !== idxRef.current) { idxRef.current = i; setIdx(i); }
       });
     }
-    // zur Ruhe gekommen: Wahl merken, 3D-Bühne dafür umbauen
+    // zur Ruhe gekommen: Wahl merken
     window.clearTimeout(settle.current);
     settle.current = window.setTimeout(() => {
       const id = GAMES[idxRef.current].id;
       try { localStorage.setItem(LS_SEL, id); } catch { /* egal */ }
       markGame(id);
-      warmGame(id);
     }, 700);
   };
   useEffect(() => () => { cancelAnimationFrame(raf.current); window.clearTimeout(settle.current); }, []);
@@ -243,7 +252,7 @@ export function GamesCard({ stageKind = null, tourName = null, stages = null }: 
     // der Kreis liefe sonst ruckelnd auf. Darunter wird die Welt vorbereitet, bis Kameraschwenk und Start ohne
     // Nachladen laufen (gameIntro.ts, gamePrep.ts)
     const g = GAMES[i];
-    // solange der Kreis aufgeht, baut der Vorrat der 3D-Bühne nicht weiter
+    // solange der Kreis aufgeht, wartet aufschiebbare Arbeit
     markUiBusy(700);
     playGameIntro(g.id, { title: g.name, sub: subsRef.current[i], from });
     handOver();

@@ -1321,7 +1321,7 @@ html.game-lock body { position: fixed; inset: 0; width: 100%; touch-action: none
   color: #fff;
 }
 .abf__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-/* Platz für die 3D-Bühne: die Leinwand kommt aus dem Vorrat (vorgewärmt beim App-Start) */
+/* Platz für die 3D-Bühne: die Leinwand kommt aus dem Vorrat (vom letzten Spiel) oder entsteht unter der Startanimation */
 /* Die Welt bleibt hinter allen Menüs scharf und an ihrem Platz: kein Weichzeichner, kein Zoom (das Zurückspringen
    beim Schließen war ein sichtbares Verschieben des Bildes, und ein Filter über der ganzen Leinwand kostet die
    Grafik jedes Bild). Pause und Ergebnis dunkeln sie nur ab (ihre Ebene), das Startmenü legt einen Verlauf darüber. */
@@ -1397,8 +1397,6 @@ body:has(.abf-layer--sheet:not(.is-leaving), .abf-layer--pause, .abf-layer--over
 .abf-switch:disabled { cursor: default; opacity: 0.6; }
 /* Benachrichtigungen im Profil */
 .notify-switch { padding: 0; }
-/* unsichtbarer Platz zum Vorwärmen (echte Größe, nicht zu sehen) */
-.stage-holder { position: fixed; inset: 0; opacity: 0; pointer-events: none; z-index: -1; overflow: hidden; }
 /* 3D-Szene blendet ein, sobald das erste Bild gezeichnet ist (die Startkarte steht schon) */
 .abf__canvas { opacity: 0; transition: opacity 0.45s ease; }
 .abf__canvas.is-drawn { opacity: 1; }

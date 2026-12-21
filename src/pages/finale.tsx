@@ -92,7 +92,7 @@ export function useRaceLoop<E extends LoopEngine>(opts: {
     }
     // 3D erst nach dem ersten Bild aufbauen: Startkarte und Bühne stehen sofort, die Szene blendet ein
     const start = (): (() => void) | undefined => {
-      // fertige Bühne aus dem Vorrat (beim App-Start vorgewärmt) oder eine neue
+      // Bühne aus dem Vorrat (von einem Spiel vorhin) oder eine neue
       const warm = hasWarmStage();
       let st: Stage;
       try {
@@ -116,8 +116,7 @@ export function useRaceLoop<E extends LoopEngine>(opts: {
       const offGov = onGfxSettings(() => { gov.reset(true); if (!low) renderer.setQuality(gov.quality); });
       // beim Neuaufbau läuft das Rennen weiter
       if (!engineRef.current || (gen === 0 && uiRef.current === 'ready')) engineRef.current = cb.current.make();
-      // vorgewärmt: gleich ein Bild zeichnen – die Welt steht, bevor die Seite erscheint
-      // vorgewärmt: die Leinwand zeigt die Welt schon – sofort zeigen, ohne Einblenden (so bleibt der Übergang
+      // aus dem Vorrat: gleich ein Bild zeichnen, die Leinwand zeigt die Welt schon – sofort zeigen, ohne Einblenden (so bleibt der Übergang
       // von der Startseite ein Überblenden, kein Schwarz dazwischen)
       if (warm) { renderer.draw(engineRef.current!, 0); canvas.classList.add('is-instant', 'is-drawn'); }
       let raf = 0;
@@ -249,7 +248,7 @@ export function useRaceLoop<E extends LoopEngine>(opts: {
         obs.disconnect();
       };
     };
-    // vorgewärmte Bühne: sofort (das erste Bild ist schon im Übergang zu sehen), sonst nach dem ersten Bild
+    // Bühne aus dem Vorrat: sofort (das erste Bild ist schon im Übergang zu sehen), sonst nach dem ersten Bild
     let stop: (() => void) | undefined;
     let cancel = () => {};
     if (hasWarmStage()) stop = start();

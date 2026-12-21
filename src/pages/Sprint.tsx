@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { prewarm } from '../game/abfahrt/pool';
-import type { WarmArgs } from '../app/warm';
 import { useApp } from '../app/context';
 import { useMembers, useTourData } from '../app/hooks';
 import { invalidate, useQuery } from '../app/query';
@@ -51,26 +49,6 @@ const sprintBars = (t: RiderOption['type']): [string, number][] => {
   const b = typeBars(t);
   return [['Endspeed', b.top], ['Antritt', b.acc], ['Ausdauer', b.end]];
 };
-
-/** Startbild des Sprints ohne Seite: beim App-Start unsichtbar vorwärmen (siehe app/warm.ts) */
-export function warmSprint(a: WarmArgs, reuse = false): Promise<void> {
-  const options = riderOptions(a.data, a.me, a.day);
-  const pick = lsGet(LS_RIDER);
-  const chosen = options.find((o) => `${o.id ?? 'x'}:${o.type}` === pick) ?? options[0];
-  const town = stageRef('sprint', a.tour?.name, a.data?.stages, a.day);
-  return prewarm(() => new SprintRace({
-    dayKey: a.day,
-    names: a.names,
-    rider: chosen,
-    rivals: rivalNames(a.data, chosen.id),
-    trains: sprintTrains(a.data, chosen.id, a.day),
-    mate: teamMate(a.data, chosen.id, 'sprint')?.name ?? null,
-    kit: teamKit('gruppetto', chosen.number, { bike: a.bike }),
-    town,
-    onEvent: () => undefined,
-    onOver: () => undefined,
-  }), { accent: a.accent, dark: a.dark }, 'sprint', reuse);
-}
 
 /** Minispiel „Sprintfinale“: die letzten 2,4 km im Feld – Windschatten, Position, Antritt */
 export function SprintPage() {

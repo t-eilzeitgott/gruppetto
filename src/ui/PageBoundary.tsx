@@ -6,6 +6,7 @@
 import { Component, type ReactNode } from 'react';
 import { Button } from './kit';
 import { navigate } from '../app/router';
+import { cancelGameIntro } from '../app/gameIntro';
 
 const RELOAD_KEY = 'gruppetto.reloadAt';
 
@@ -37,6 +38,8 @@ export class PageBoundary extends Component<{ children: ReactNode }, State> {
 
   componentDidCatch(error: unknown) {
     console.error('Seite abgestürzt:', error);
+    // (sonst verdeckte eine laufende Startanimation die Meldung)
+    cancelGameIntro();
     if (isChunkError(error)) reloadOnce();
   }
 

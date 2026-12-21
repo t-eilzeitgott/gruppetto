@@ -59,6 +59,17 @@ const rel = (p) => p.replace(`${outdir}/`, '');
 // modulepreload im Kopf von index.html – sonst findet der Browser sie erst, wenn das Hauptskript geladen ist.
 const start = [js];
 for (const f of start) for (const i of result.metafile.outputs[f].imports) if (i.kind === 'import-statement' && !i.external && !start.includes(i.path)) start.push(i.path);
+// Dateien der Spiele (ohne Admin-Teile und ohne das, was der Start schon hat): holt die Startseite später vorab
+// (app/pages.ts, prefetchGames). Reihenfolge: das erste Spiel mit der Engine zuerst.
+const games = [];
+for (const page of ['Zeitfahren', 'Game', 'Sprint', 'Berg', 'Garage', 'Journey']) {
+  const todo = outputs.filter((f) => result.metafile.outputs[f].entryPoint === `src/pages/${page}.tsx`);
+  if (!todo.length) throw new Error(`Spielseite ohne eigenen Teil: src/pages/${page}.tsx`);
+  for (const f of todo) {
+    if (!start.includes(f) && !games.includes(f)) games.push(f);
+    for (const i of result.metafile.outputs[f].imports) if (i.kind === 'import-statement' && !i.external && !todo.includes(i.path)) todo.push(i.path);
+  }
+}
 // Wächter: die 3D-Engine (rund 500 KB gepackt) darf nie über einen festen Import in den Start geraten
 const heavy = [...new Set(start.flatMap((f) => Object.keys(result.metafile.outputs[f].inputs)))].filter((f) => /vendor\/three\/|abfahrt\/render3d\.ts$/.test(f));
 if (heavy.length) throw new Error(`3D-Engine im Startskript (fester Import statt import()): ${heavy.join(', ')}`);
@@ -98,6 +109,7 @@ html = html
     // Verbindung zur Datenbank schon aufbauen, während das Skript lädt
     ...(url ? [`<link rel="preconnect" href="${new URL(url).origin}" crossorigin>`] : []),
     ...start.map((f) => `<link rel="modulepreload" href="${rel(f)}">`),
+    `<meta name="gruppetto-games" content="${games.map(rel).join(' ')}">`,
     ...(css ? [`<link rel="stylesheet" href="${rel(css)}">`] : []),
   ].join('\n  '))
   .replace('<!--JS-->', `<script type="module" src="${rel(js)}"></script>`)

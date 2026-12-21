@@ -1,9 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { useAuthUser, useMe, useMembers, useSelectedTour, useTourData } from './hooks';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useAuthUser, useMe, useSelectedTour, useTourData } from './hooks';
 import { endIntro, introReady } from './intro';
-import { startWarm } from './warm';
-import { stageOfDay } from '../game/abfahrt/sprintRiders';
-import { berlinDayKey } from '../game/abfahrt/rng';
 import { refreshOnFocus, resetCache, useQuery } from './query';
 import { useRoute } from './router';
 import { AppContext } from './context';
@@ -34,7 +31,7 @@ import { LobbyDirector } from '../ui/Live';
 import { Profile } from '../pages/Profile';
 import { GroupPage } from '../pages/Group';
 import { Datenschutz, Impressum } from '../pages/Legal';
-import { BONUS_CATEGORIES, type BonusCategory, type Profile as ProfileT, type Tour as TourT } from '../lib/types';
+import { BONUS_CATEGORIES, type BonusCategory, type Profile as ProfileT } from '../lib/types';
 
 export function App() {
   const userId = useAuthUser();
@@ -167,31 +164,10 @@ function MemberApp({ me }: { me: ProfileT }) {
   return (
     <AppContext.Provider value={ctx}>
       <Shell hideTabBar={fullScreen} isAdmin={me.is_admin}><PageBoundary key={route.path}>{page}</PageBoundary></Shell>
-      {loading ? null : <WarmUp me={me} tour={tour} />}
       {/* Lobby: ein gestartetes Rennen holt einen ins Spiel */}
       <LobbyDirector />
     </AppContext.Provider>
   );
-}
-
-/**
- * Vorwärmen beim Start: sobald Rundfahrt und Mitglieder da sind (aus dem Zwischenspeicher sofort), sonst
- * nach kurzer Wartezeit mit dem, was da ist – die Welt des ersten Minispiels entsteht unsichtbar.
- */
-function WarmUp({ me, tour }: { me: ProfileT; tour: TourT | null }) {
-  const data = useTourData(tour).data;
-  const members = useMembers().data;
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setLate(true), 1200);
-    return () => window.clearTimeout(t);
-  }, []);
-  useEffect(() => {
-    if (tour && !(data && members) && !late) return;
-    const names = (members ?? []).map((m) => m.display_name ?? '').filter(Boolean);
-    startWarm({ me, tour, data, names, kind: data ? stageOfDay(data.stages, berlinDayKey())?.kind ?? null : null });
-  }, [me, tour, data, members, late]);
-  return null;
 }
 
 function NotFound() {

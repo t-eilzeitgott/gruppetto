@@ -1,6 +1,6 @@
 /**
  * Seiten, die erst bei Bedarf geladen werden: die Spiele (mit 3D-Grafik) und die Garage. Die Startseite holt
- * sie im Leerlauf vorab (prefetchGames), damit der Wechsel ins Minispiel ohne Ladepause gelingt.
+ * die Dateien nach dem Start vorab (prefetchGames), damit der Wechsel ins Minispiel ohne Ladepause gelingt.
  */
 import { lazyPage } from './lazy';
 
@@ -13,10 +13,21 @@ export const JourneyPage = lazyPage(() => import('../pages/Journey').then((m) =>
 /** Prototyp „Akku leer!“ – vorerst nur im Admin-Bereich (2D, klein, wird nicht vorab geladen) */
 export const AkkuPage = lazyPage(() => import('../pages/Akku').then((m) => m.AkkuPage));
 
-/** Spiele, Garage und Europareise im Hintergrund laden (nacheinander, nur einmal) */
+let fetched = false;
+/**
+ * Dateien der Spiele, der Garage und der Europareise vorab holen (nacheinander, nur einmal) – nur in den
+ * Zwischenspeicher des Browsers, nicht ausführen: Schon das Einlesen der 3D-Engine ließe die Startseite haken. Das
+ * geschieht erst beim Öffnen, unter der Startanimation. Die Liste schreibt scripts/build.mjs in index.html.
+ */
 export function prefetchGames() {
-  void ZeitfahrenPage.preload().then(() => GamePage.preload()).then(() => SprintPage.preload()).then(() => BergPage.preload()).then(() => GaragePage.preload()).then(() => JourneyPage.preload()).catch(() => undefined);
+  if (fetched) return;
+  fetched = true;
+  const list = document.querySelector<HTMLMetaElement>('meta[name="gruppetto-games"]')?.content.split(' ').filter(Boolean) ?? [];
+  void (async () => {
+    for (const f of list) await fetch(f, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer());
+  })().catch(() => { fetched = false; });
 }
+
 /** Admin-Bereich (Übersicht und Verwaltung) */
 export const AdminPage = lazyPage(() => import('../pages/admin/AdminRouter').then((m) => m.AdminRouter));
 /** Welt-Editor (Admin): 3D-Welt der Minispiele bearbeiten – wird nicht vorab geladen */

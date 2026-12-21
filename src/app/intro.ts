@@ -1,7 +1,7 @@
 /**
  * App-Intro (in index.html, läuft schon vor dem Skript): Die App sagt Bescheid, wann es weitergeht – sobald die
- * Startseite mit Inhalt steht. Auf die 3D-Welt der Minispiele wartet der Start nicht: sie entsteht erst, wenn das
- * Intro weg ist (introGone, app/warm.ts).
+ * Startseite mit Inhalt steht. Auf die 3D-Welt der Minispiele wartet der Start nicht: sie entsteht erst beim
+ * Öffnen eines Spiels, unter dessen Startanimation (gameIntro.ts).
  */
 type IntroApi = { finish: (target: Element | null) => void };
 
@@ -22,7 +22,7 @@ export function introReady() {
 }
 
 /**
- * Wartet, bis das Intro ganz weg ist – erst dann Schweres beginnen (Spiele laden, 3D-Welt vorwärmen), sonst
+ * Wartet, bis das Intro ganz weg ist – erst dann Aufschiebbares beginnen (Spieldateien holen, Pässe zählen), sonst
  * konkurriert es mit dem Start um Leitung, Rechenzeit und Grafik. Ohne Intro sofort, spätestens nach 6 s.
  */
 export function introGone(): Promise<void> {

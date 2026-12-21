@@ -43,8 +43,11 @@ let seq = 0;
 /** was die Seite noch abwartet, bevor das Spiel als vorbereitet gilt (z. B. die Geister der Runde) */
 const holds = new Set<string>();
 
-/** längste Wartezeit: danach geht sie auf, auch wenn noch gebaut wird (Prüfungen: ?gimax=ms) */
-const MAX_MS = (() => { try { const m = /[?&]gimax=(\d+)/.exec(window.location.search); return m ? Number(m[1]) : 5000; } catch { return 5000; } })();
+/**
+ * längste Wartezeit: danach geht sie auf, auch wenn noch gebaut wird (Prüfungen: ?gimax=ms). Das erste Spiel nach dem
+ * App-Start baut hier alles (Engine, Shader, Welt); ein Lobby-Rennen startet 12 s nach dem Antippen
+ */
+const MAX_MS = (() => { try { const m = /[?&]gimax=(\d+)/.exec(window.location.search); return m ? Number(m[1]) : 9000; } catch { return 9000; } })();
 
 const calm = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
