@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { prewarm } from '../game/abfahrt/pool';
-import type { WarmArgs } from '../app/warm';
 import { useApp } from '../app/context';
 import { useMembers, useTourData } from '../app/hooks';
 import { invalidate, useQuery } from '../app/query';
@@ -54,25 +52,6 @@ const bars = (t: RiderOption['type']): [string, number][] => {
 };
 
 const sec = (s: number) => s.toFixed(1).replace('.', ',');
-
-/** Startbild des Bergfinales ohne Seite: beim App-Start unsichtbar vorwärmen (siehe app/warm.ts) */
-export function warmBerg(a: WarmArgs, reuse = false): Promise<void> {
-  const options = riderOptions(a.data, a.me, a.day);
-  const pick = lsGet(LS_RIDER);
-  const chosen = options.find((o) => `${o.id ?? 'x'}:${o.type}` === pick) ?? options.find((o) => o.type === 'climber') ?? options[0];
-  const town = stageRef('mountain', a.tour?.name, a.data?.stages, a.day);
-  return prewarm(() => new BergRace({
-    dayKey: a.day,
-    names: a.names,
-    rider: chosen,
-    rivals: rivalNames(a.data, chosen.id, 'climb'),
-    mate: teamMate(a.data, chosen.id, 'climb')?.name ?? null,
-    kit: teamKit('gruppetto', chosen.number, { bike: a.bike }),
-    town,
-    onEvent: () => undefined,
-    onOver: () => undefined,
-  }), { accent: a.accent, dark: a.dark }, 'berg', reuse);
-}
 
 /** Minispiel „Bergfinale“: Schlussanstieg in der Favoritengruppe, Bergwertung, Abfahrt ins Ziel */
 export function BergPage() {

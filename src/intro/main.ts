@@ -71,8 +71,8 @@ function choose(force: string | null): IntroPick {
 })();
 
 /**
- * Intro entfernen und der App Bescheid geben: sie darf jetzt Schweres tun (Spiele laden, 3D-Welt vorwärmen,
- * app/warm.ts) – vorher würde es mit dem Start um Leitung, Rechenzeit und Grafik konkurrieren
+ * Intro entfernen und der App Bescheid geben: sie darf jetzt Aufschiebbares tun (Spieldateien holen,
+ * app/pages.ts) – vorher würde es mit dem Start um Leitung, Rechenzeit und Grafik konkurrieren
  */
 function leave(el: HTMLElement) {
   el.remove();

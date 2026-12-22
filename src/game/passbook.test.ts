@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { passStamps } from './passbook';
+import { passStamps, passStampsCalm } from './passbook';
 import { Track, SEG } from './abfahrt/track';
 
 test('Passbuch: Abfahrt stempelt die erreichten Passhöhen, Bergfinale den Anstieg des Tages, Mehrfachfahrten zählen', () => {
@@ -23,4 +23,10 @@ test('Passbuch: Abfahrt stempelt die erreichten Passhöhen, Bergfinale den Ansti
   assert.ok(stamps.every((s) => s.alt > 500 && s.first === '2026-10-27'));
   // Sortierung: höchster Pass zuerst
   for (let i = 1; i < stamps.length; i++) assert.ok(stamps[i - 1].alt >= stamps[i].alt);
+});
+
+test('Passbuch in Portionen: gleiche Stempel wie am Stück, bricht auf Wunsch ab', async () => {
+  const runs = ['2026-10-20', '2026-10-21', '2026-10-22'].flatMap((d) => (['abfahrt', 'berg'] as const).map((game) => ({ game, meters: 3000, score: 1, created_at: `${d}T10:00:00Z` }))) as GameRun[];
+  assert.deepEqual(await passStampsCalm(runs, null, [], () => true), passStamps(runs, null, []));
+  assert.equal(await passStampsCalm(runs, null, [], () => false), null);
 });

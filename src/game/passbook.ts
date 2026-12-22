@@ -9,6 +9,7 @@ import type { Stage } from '../lib/types';
 import { MOUNTAIN_TOP, SEG, Track } from './abfahrt/track';
 import { berlinDayKey } from './abfahrt/rng';
 import { dayRef, stageRef } from './abfahrt/stageRef';
+import { uiBusy } from './uiBusy';
 
 export interface PassStamp {
   name: string;
@@ -36,7 +37,8 @@ function descentPasses(track: Track, meters: number): { name: string; alt: numbe
   return [...out.values()];
 }
 
-export function passStamps(runs: GameRun[], tourName: string | null | undefined, stages: Stage[] | null | undefined): PassStamp[] {
+/** ein Schritt je Lauf (Nachbauen einer Strecke dauert einige ms) – am Ende die Stempel */
+function* stampRuns(runs: GameRun[], tourName: string | null | undefined, stages: Stage[] | null | undefined): Generator<undefined, PassStamp[]> {
   const by = new Map<string, PassStamp>();
   const tracks = new Map<string, Track>();
   const add = (name: string, alt: number, day: string, real: boolean) => {
@@ -46,6 +48,7 @@ export function passStamps(runs: GameRun[], tourName: string | null | undefined,
     else by.set(key, { name, alt, count: 1, first: day, real });
   };
   for (const r of runs) {
+    yield undefined;
     const day = berlinDayKey(new Date(r.created_at));
     if (r.game === 'abfahrt') {
       if (r.meters <= 0) continue;
@@ -62,6 +65,26 @@ export function passStamps(runs: GameRun[], tourName: string | null | undefined,
     }
   }
   return [...by.values()].sort((a, b) => b.alt - a.alt);
+}
+
+export function passStamps(runs: GameRun[], tourName: string | null | undefined, stages: Stage[] | null | undefined): PassStamp[] {
+  const it = stampRuns(runs, tourName, stages);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+
+/**
+ * Dasselbe in kleinen Portionen (höchstens rund 6 ms am Stück), damit die Startseite flüssig bleibt – bei vielen
+ * Renntagen dauert es zusammen einige hundert ms. Wartet, solange sich die Oberfläche bewegt; null: abgebrochen.
+ */
+export async function passStampsCalm(runs: GameRun[], tourName: string | null | undefined, stages: Stage[] | null | undefined, on: () => boolean): Promise<PassStamp[] | null> {
+  const it = stampRuns(runs, tourName, stages);
+  for (;;) {
+    await new Promise((r) => { setTimeout(r, 30); });
+    if (!on()) return null;
+    if (uiBusy()) continue;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 6) { const r = it.next(); if (r.done) return r.value; }
+  }
 }
 
 /** Summe der Höhenmeter aller Stempel (jeder Pass zählt mit seiner Höhe, so oft er überquert wurde) */
